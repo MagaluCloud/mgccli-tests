@@ -29,7 +29,12 @@
     "test_group_lifecycle",
     "test_role_lifecycle",
     "test_service_account_lifecycle",
-    "test_vpc_stack_lifecycle"
+    "test_event_types_list",
+    "test_custom_images_list",
+    "test_engine_parameters",
+    "test_cluster_lifecycle",
+    "test_vpc_ports_list_and_cidr_booking",
+    "test_nlb_raw_targets_and_acl_replace"
   ],
   "forma de resposta diferente da API real (sem meta na paginacao; api-keys de plataforma)": [
     "test_subnetpools_pagination",
@@ -42,6 +47,11 @@
   ],
   "object storage (S3) nao e servido pelo fake, e a chave de object storage vem do IdP": [
     "test_buckets_list",
-    "test_bucket_lifecycle"
+    "test_bucket_lifecycle",
+    "test_api_key_create_get_current_revoke"
+  ],
+  "estado que a API real muda e o fake nao (usuario do registry criado ao usar o produto, tipo do volume apos retype)": [
+    "test_users_get",
+    "test_volume_and_snapshot_lifecycle"
   ]
 }

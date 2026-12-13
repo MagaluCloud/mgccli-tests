@@ -8,6 +8,7 @@ import pytest
 
 from mgctests.auth import jwt_claims
 from mgctests.checks import fails, has_keys, items, ok, ok_json
+from mgctests.fakeproxy import TARGET_REAL
 
 pytestmark = [pytest.mark.auth, pytest.mark.requires_login]
 
@@ -90,3 +91,17 @@ def test_api_key_list(mgc):
     """Leitura pura (sem criar chave): a listagem responde e cada item tem a forma esperada."""
     for k in items(mgc.run("auth", "api-key", "list")):
         has_keys(k, "id", "name", "start_validity")
+
+
+def test_logout_clears_isolated_session(mgc, mgc_session):
+    """`logout` apaga a sessao do config isolado: depois dele `access-token` falha.
+
+    So roda com o token de mentira do servidor fake. Na MGC real o config isolado
+    leva o token do login local, e o logout encerraria essa sessao: la e passo manual
+    (com um login descartavel, ver o passo a passo)."""
+    if mgc_session.target == TARGET_REAL:
+        pytest.skip("logout na MGC real encerra a sessao do login local: passo manual com login descartavel")
+    assert mgc.run("auth", "access-token").ok
+    r = mgc.run("auth", "logout", json_output=False)
+    assert r.ok, r.why()
+    fails(mgc.run("auth", "access-token"))

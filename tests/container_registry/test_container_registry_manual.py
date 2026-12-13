@@ -37,12 +37,12 @@ def test_registry_members_lifecycle(mgc, resources, names):
     reg_name = names.alnum("cr")
     reg = resources.add_from("registry", cr(mgc, "registries", "create", f"--name={reg_name}"), name=reg_name)
 
-    member = ok(cr(mgc, "members", "create", reg.id, f"--user-id={user_id}", "--role=VIEWER"))
+    member = ok(cr(mgc, "members", "create", reg.id, f"--user-id={user_id}", "--role=guest"))
     member_id = member.get("id") or member.get("member_id")
     got = ok(cr(mgc, "members", "get", reg.id, member_id))
     has_keys(got, "role")
-    ok(cr(mgc, "members", "update", reg.id, member_id, "--role=EDITOR"))
-    assert ok(cr(mgc, "members", "get", reg.id, member_id))["role"].upper() == "EDITOR"
+    ok(cr(mgc, "members", "update", reg.id, member_id, "--role=developer"))
+    assert ok(cr(mgc, "members", "get", reg.id, member_id))["role"].lower() == "developer"
     assert any(m.get("id") == member_id for m in items(cr(mgc, "members", "list", reg.id), "results"))
     ok(cr(mgc, "members", "delete", reg.id, member_id, "--no-confirm"))
     assert not cr(mgc, "members", "get", reg.id, member_id).ok
@@ -76,9 +76,10 @@ def test_registry_user_recreate(mgc):
 
 @pytest.mark.lifecycle
 def test_proxy_cache_with_external_registry(mgc, names):
-    """proxy-caches status create (valida credenciais) -> create -> get -> delete."""
+    """proxy-caches status create (valida credenciais) -> create -> get -> list -> update -> get
+    -> status list -> delete -> get 404. get/update/status/delete dependem do create, por isso manuais."""
     url = _env("MGCTESTS_EXT_REGISTRY_URL", "URL do registro externo, ex.: https://registry-1.docker.io")
-    provider = _env("MGCTESTS_EXT_REGISTRY_PROVIDER", "provider aceito pela API, ex.: docker-hub")
+    provider = _env("MGCTESTS_EXT_REGISTRY_PROVIDER", "provider aceito pela API, ex.: dockerhub")
     key = _env("MGCTESTS_EXT_REGISTRY_KEY", "usuario/chave do registro externo")
     secret = _env("MGCTESTS_EXT_REGISTRY_SECRET", "senha/token do registro externo")
     creds = [f"--provider={provider}", f"--url={url}", f"--access-key={key}", f"--access-secret={secret}"]
@@ -88,6 +89,10 @@ def test_proxy_cache_with_external_registry(mgc, names):
     pc = ok(cr(mgc, "proxy-caches", "create", f"--name={name}", *creds))
     try:
         assert ok(cr(mgc, "proxy-caches", "get", pc["id"]))["name"] == name
+        assert any(p.get("id") == pc["id"] for p in items(cr(mgc, "proxy-caches", "list"), "results"))
+        ok(cr(mgc, "proxy-caches", "update", pc["id"], "--description=mgccli-tests atualizado"))
+        assert ok(cr(mgc, "proxy-caches", "get", pc["id"])).get("description") == "mgccli-tests atualizado"
+        ok(cr(mgc, "proxy-caches", "status", "list", pc["id"]))
     finally:
         ok(cr(mgc, "proxy-caches", "delete", pc["id"], "--no-confirm"))
     assert not cr(mgc, "proxy-caches", "get", pc["id"]).ok

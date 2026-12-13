@@ -28,6 +28,12 @@ def test_pinned_nodepool_flavor_exists(mgc):
 
 
 @pytest.mark.smoke
+def test_flavor_and_version_list(mgc):
+    assert items(k8s(mgc, "flavor", "list"), "results")
+    assert items(k8s(mgc, "version", "list"), "results")
+
+
+@pytest.mark.smoke
 def test_cluster_list(mgc):
     items(k8s(mgc, "cluster", "list"), "results")
 
@@ -57,6 +63,23 @@ def test_cluster_one_node_lifecycle(mgc, resources, names):
 
     pools_now = ok(k8s(mgc, "nodepool", "list", cluster.id))
     assert "np1" in json.dumps(pools_now)
+
+    kube = k8s(mgc, "cluster", "kubeconfig", cluster.id)
+    assert kube.ok and "clusters" in kube.stdout, kube.why(300)
+
+    # nodepool extra (mesmo flavor barato, 1 no): criar, ler, nos, ajustar autoscale, ler, apagar
+    created_np = ok(k8s(mgc, "nodepool", "create", cluster.id, "--name=np2", f"--flavor={C['nodepool_flavor']}", "--replicas=1"))
+    np_id = created_np["id"]
+    got = wait_ready(lambda: k8s(mgc, "nodepool", "get", cluster.id, np_id), timeout=T, what="nodepool running",
+                     ready={"running"}).json
+    assert got.get("name") == "np2"
+    ok(k8s(mgc, "nodepool", "nodes", cluster.id, np_id))
+    ok(k8s(mgc, "nodepool", "update", cluster.id, np_id, "--auto-scale.min-replicas=1", "--auto-scale.max-replicas=2"))
+    got = wait_for(lambda: k8s(mgc, "nodepool", "get", cluster.id, np_id),
+                   until=lambda r: r.ok and (r.json.get("auto_scale") or {}).get("max_replicas") == 2,
+                   timeout=900, what="autoscale refletido").json
+    ok(k8s(mgc, "nodepool", "delete", cluster.id, np_id, "--no-confirm"))
+    wait_gone(lambda: k8s(mgc, "nodepool", "get", cluster.id, np_id), timeout=T, what="nodepool apagado", interval=30)
 
     ok(k8s(mgc, "cluster", "delete", cluster.id, "--no-confirm"))
     wait_gone(lambda: k8s(mgc, "cluster", "get", cluster.id), timeout=T, what="cluster apagado", interval=30)

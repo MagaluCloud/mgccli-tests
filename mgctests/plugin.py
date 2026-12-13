@@ -73,6 +73,7 @@ PRODUCT_MARKERS = {
     "audit": "mgc audit",
     "tag": "mgc tag",
     "preview": "mgc preview (modulos alfa do tenant)",
+    "completion": "mgc completion (scripts de autocompletar, so local)",
     "regression": "regressoes de bugs conhecidos (KF ID / PR)",
 }
 
@@ -124,6 +125,7 @@ class MgcSession:
 
 SESSION_KEY = pytest.StashKey[MgcSession]()
 RUNNER_KEY = pytest.StashKey[Mgc]()
+RUNNERS_KEY = pytest.StashKey[list]()  # todos os runners do teste (mgc, mgc_fresh), para commands.jsonl
 
 
 # ---------------------------------------------------------------------------
@@ -399,6 +401,7 @@ def mgc(mgc_session: MgcSession, mgc_binary: MgcBinary, tmp_path: Path, request:
     """Runner do binario com config isolado em tmp_path (nunca o ~/.config/mgc real)."""
     runner = mgc_session.runner(mgc_binary, tmp_path / "xdg")
     request.node.stash[RUNNER_KEY] = runner
+    request.node.stash.setdefault(RUNNERS_KEY, []).append(runner)
     request.node.user_properties.append(("mgc_version", mgc_binary.label))
     request.node.user_properties.append(("mgc_path", mgc_binary.path))
     yield runner
@@ -407,9 +410,11 @@ def mgc(mgc_session: MgcSession, mgc_binary: MgcBinary, tmp_path: Path, request:
 
 
 @pytest.fixture
-def mgc_fresh(mgc_session: MgcSession, mgc_binary: MgcBinary, tmp_path: Path):
+def mgc_fresh(mgc_session: MgcSession, mgc_binary: MgcBinary, tmp_path: Path, request: pytest.FixtureRequest):
     """Runner com config isolado SEM auth.yaml (para testar a CLI sem login)."""
-    return mgc_session.runner(mgc_binary, tmp_path / "xdg-fresh", seed_auth=False)
+    runner = mgc_session.runner(mgc_binary, tmp_path / "xdg-fresh", seed_auth=False)
+    request.node.stash.setdefault(RUNNERS_KEY, []).append(runner)
+    return runner
 
 
 @pytest.fixture
@@ -440,10 +445,31 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
     callspec = getattr(item, "callspec", None)
     binary = callspec.params.get("mgc_binary") if callspec else None
     report.mgc_version = binary.label if isinstance(binary, MgcBinary) else "-"
+    if report.when == "call" or (report.when == "setup" and not report.passed):
+        _record_commands(item, report)
     runner = item.stash.get(RUNNER_KEY, None)
     if report.failed and runner is not None and runner.history:
         tail = runner.history[-6:]
         report.sections.append(("comandos mgc (ultimos, mascarados)", "\n\n".join(r.why(800) for r in tail)))
+
+
+def _record_commands(item: pytest.Item, report) -> None:
+    """reports/<run>/commands.jsonl: que comandos mgc cada teste rodou e com que rc.
+    Base da matriz de cobertura (qual teste exercita qual comando)."""
+    sess = item.config.stash.get(SESSION_KEY, None)
+    if sess is None:
+        return
+    cmds = []
+    for runner in item.stash.get(RUNNERS_KEY, []):
+        for r in runner.history:
+            cmds.append([redact(" ".join(r.argv[1:]))[:400], r.rc])
+    outcome = "xfailed" if hasattr(report, "wasxfail") and report.skipped else report.outcome
+    row = {"test": item.nodeid, "name": getattr(item, "originalname", item.name), "when": report.when,
+           "outcome": outcome, "markers": sorted({m.name for m in item.iter_markers()}), "cmds": cmds,
+           "reason": getattr(report, "wasxfail", "") or ""}
+    sess.run_dir.mkdir(parents=True, exist_ok=True)
+    with (sess.run_dir / "commands.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def pytest_html_results_table_header(cells: list[str]) -> None:

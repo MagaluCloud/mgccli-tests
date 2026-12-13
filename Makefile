@@ -27,7 +27,7 @@ PYTEST := uv run --frozen pytest --target=$(TARGET) --mgc-auth=$(AUTH) --mgc-bin
 TOOL   := --target=$(TARGET) --mgc-auth=$(AUTH) --mgc-bin=$(firstword $(MGC_BIN))
 
 PRODUCTS := cli config workspace auth iam profile network block_storage virtual_machine \
-            dbaas kubernetes load_balancer object_storage container_registry audit tag preview regression
+            dbaas kubernetes load_balancer object_storage container_registry audit tag preview completion regression
 
 .PHONY: install test smoke auth iam read lifecycle manual collect cleanup sweep real-read real-lifecycle $(addprefix test-,$(PRODUCTS))
 

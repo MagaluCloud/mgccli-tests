@@ -9,7 +9,10 @@
     "machine_type": "BV1-1-10",
     "machine_type_spec": "1 vCPU, 1 GB RAM, 10 GB disco",
     "image": "cloud-ubuntu-24.04 LTS",
-    "associate_public_ip": false
+    "associate_public_ip": false,
+    "retype_machine_type": "BV1-2-10",
+    "retype_note": "proximo tipo mais barato depois do BV1-1-10 (1 vCPU, 2 GB, 10 GB); so durante o teste",
+    "copy_destination_region": "br-ne1"
   },
   "block_storage": {
     "volume_type": "cloud_nvme1k",
@@ -21,7 +24,10 @@
       "retention_in_days": 1,
       "snapshot_type": "instant",
       "note": "scheduler nao e cobrado; retencao minima (1 dia) e snapshot instant, o mesmo tipo do snapshot avulso"
-    }
+    },
+    "extend_to_gb": 20,
+    "retype_volume_type": "cloud_nvme20k",
+    "retype_note": "extend e retype mudam o custo so pelos minutos do teste; confira o tipo em volume-types list"
   },
   "dbaas": {
     "engine": "postgresql",
@@ -31,7 +37,18 @@
     "instance_type_spec": "BV1-4-10: 1 vCPU, 4 GB RAM, instancia unica (SINGLE_INSTANCE)",
     "volume_size_gb": 10,
     "volume_type": "CLOUD_NVME15K",
-    "volume_note": "10 GB e o minimo aceito; CLOUD_NVME15K e o menor tipo de volume do DBaaS (30K/40K/50K sao preview)"
+    "volume_note": "10 GB e o minimo aceito; CLOUD_NVME15K e o menor tipo de volume do DBaaS (30K/40K/50K sao preview)",
+    "resize_volume_size_gb": 20,
+    "resize_note": "resize so cresce: 10 -> 20 GB, pelos minutos do teste",
+    "parameter": {
+      "name": "MAX_CONNECTIONS",
+      "value": 100,
+      "new_value": 120
+    },
+    "cluster_instance_type_label": null,
+    "cluster_instance_type_note": "null = o tipo CLUSTER ativo de menor vCPU/RAM; fixe o rotulo aqui se quiser travar",
+    "cluster_volume_size_gb": 20,
+    "cluster_resize_volume_size_gb": 30
   },
   "kubernetes": {
     "version": "v1.34.2",
@@ -43,7 +60,13 @@
   },
   "load_balancer": {
     "visibility": "internal",
-    "vpc": "default"
+    "vpc": "default",
+    "raw_target_ips": [
+      "10.0.0.10",
+      "10.0.0.11"
+    ],
+    "raw_target_note": "alvos raw so com IP privado de exemplo: o backend nao recebe trafego no teste",
+    "extra_listener_port": 8081
   },
   "timeouts_s": {
     "command": 180,
@@ -60,5 +83,9 @@
     "docker_host": "container-registry.{region}.magalu.cloud",
     "image": "FROM scratch com um arquivo de texto: construida localmente, sem baixar nada",
     "note": "registry nao tem tamanho; a imagem tem poucos bytes. Confira o host do registry no console antes da primeira execucao real"
+  },
+  "network": {
+    "nat_gateway_zone_suffix": "a",
+    "note": "NAT gateway e cobrado: o teste cria um so, na zona <regiao>-a, e apaga no fim"
   }
 }

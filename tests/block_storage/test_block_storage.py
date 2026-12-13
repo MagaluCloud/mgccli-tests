@@ -2,7 +2,7 @@ import pytest
 
 from mgctests import settings
 from mgctests.checks import has_keys, items, ok
-from mgctests.wait import status_of, wait_gone, wait_ready
+from mgctests.wait import status_of, wait_for, wait_gone, wait_ready
 
 C = settings.product("block_storage")
 T = settings.timeout("block_storage")
@@ -76,11 +76,36 @@ def test_volume_and_snapshot_lifecycle(mgc, resources, names):
     got = wait_ready(lambda: bs("volumes", "get", vol.id), timeout=T, what="volume disponivel").json
     has_keys(got, "id", "name", "size", "status", "state", "type")
     assert got["size"] == C["size_gb"]
+    assert any(x.get("id") == vol.id for x in items(bs("volumes", "list", f"--name={name}"), "volumes"))
 
     renamed = names.name("vol-ren")
     ok(bs("volumes", "rename", vol.id, f"--name={renamed}"))
     got = wait_ready(lambda: bs("volumes", "get", vol.id), timeout=T, what="volume apos rename").json
     assert got["name"] == renamed
+
+    # extend (muda o custo so pelos minutos do teste; o retype fica no fim)
+    ok(bs("volumes", "extend", vol.id, f"--size={C['extend_to_gb']}"))
+    got = wait_for(lambda: bs("volumes", "get", vol.id),
+                   until=lambda r: r.ok and r.json.get("size") == C["extend_to_gb"] and r.json.get("state") == "available",
+                   timeout=T, what="extend refletido").json
+
+    # agendamento de snapshot: anexar o volume, ler, desanexar
+    sc = C["scheduler"]
+    sched_name = names.name("sched")
+    sched = resources.add_from(
+        "bs_scheduler",
+        bs("schedulers", "create", f"--name={sched_name}", f"--policy.frequency.daily.start-time={sc['start_time']}",
+           f"--policy.retention-in-days={sc['retention_in_days']}", f"--snapshot.type={sc['snapshot_type']}"),
+        name=sched_name,
+    )
+    wait_ready(lambda: bs("schedulers", "get", sched.id), timeout=T, what="scheduler disponivel")
+    ok(bs("schedulers", "attach", sched.id, f"--volume.id={vol.id}"))
+    assert vol.id in str(ok(bs("schedulers", "get", sched.id)).get("volumes"))
+    ok(bs("schedulers", "detach", sched.id, f"--volume.id={vol.id}"))
+    assert vol.id not in str(ok(bs("schedulers", "get", sched.id)).get("volumes"))
+    ok(bs("schedulers", "delete", sched.id, "--no-confirm"))
+    wait_gone(lambda: bs("schedulers", "get", sched.id), timeout=T, what="scheduler apagado")
+    resources.mark_deleted(sched)
 
     # dependencia: snapshot do volume (criar, ler, renomear, ler, apagar, 404)
     snap_name = names.name("snap")
@@ -90,12 +115,19 @@ def test_volume_and_snapshot_lifecycle(mgc, resources, names):
         name=snap_name,
     )
     wait_ready(lambda: bs("snapshots", "get", snap.id), timeout=T, what="snapshot pronto")
+    assert any(x.get("id") == snap.id for x in items(bs("snapshots", "list"), "snapshots"))
     snap_ren = names.name("snap-ren")
     ok(bs("snapshots", "rename", snap.id, f"--name={snap_ren}"))
     assert ok(bs("snapshots", "get", snap.id))["name"] == snap_ren
     ok(bs("snapshots", "delete", snap.id, "--no-confirm"))
     wait_gone(lambda: bs("snapshots", "get", snap.id), timeout=T, what="snapshot apagado")
     resources.mark_deleted(snap)
+
+    # retype por ultimo: o fake aceita o pedido mas nao troca o tipo
+    ok(bs("volumes", "retype", vol.id, f"--new-type.name={C['retype_volume_type']}"))
+    wait_for(lambda: bs("volumes", "get", vol.id, "--expand=volume_type"),
+             until=lambda r: r.ok and C["retype_volume_type"] in str(r.json.get("type")) and r.json.get("state") == "available",
+             timeout=T, what="retype refletido")
 
     # o volume so aceita delete fora de estados transitorios
     wait_ready(lambda: bs("volumes", "get", vol.id), timeout=T, what="volume livre")
