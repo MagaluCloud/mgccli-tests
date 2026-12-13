@@ -15,7 +15,13 @@
     "volume_type": "cloud_nvme1k",
     "volume_type_spec": "NVMe 1.000 IOPS (o menor dos 5 tipos ativos)",
     "size_gb": 10,
-    "snapshot_type": "instant"
+    "snapshot_type": "instant",
+    "scheduler": {
+      "start_time": "03:00:00",
+      "retention_in_days": 1,
+      "snapshot_type": "instant",
+      "note": "scheduler nao e cobrado; retencao minima (1 dia) e snapshot instant, o mesmo tipo do snapshot avulso"
+    }
   },
   "dbaas": {
     "engine": "postgresql",
@@ -49,5 +55,10 @@
     "load_balancer": 1500,
     "container_registry": 300,
     "default": 600
+  },
+  "container_registry": {
+    "docker_host": "container-registry.{region}.magalu.cloud",
+    "image": "FROM scratch com um arquivo de texto: construida localmente, sem baixar nada",
+    "note": "registry nao tem tamanho; a imagem tem poucos bytes. Confira o host do registry no console antes da primeira execucao real"
   }
 }

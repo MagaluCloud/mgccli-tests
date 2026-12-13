@@ -191,3 +191,12 @@ class Mgc:
                             primary=self.binary.primary)
         self.history.append(result)
         return result
+
+    def interactive(self, *args: str, region: bool = False) -> int:
+        """Roda `mgc <args>` ligado ao terminal (stdin/stdout herdados), para os
+        testes `manual` de comandos interativos. Mesmo config isolado e mesmas
+        travas de ambiente do `run`."""
+        argv = [self.binary.path, *map(str, args)]
+        if region:
+            argv += ["--region", self.region]
+        return subprocess.run(argv, env=self._env(), timeout=self.default_timeout).returncode

@@ -72,6 +72,7 @@ PRODUCT_MARKERS = {
     "container_registry": "mgc container-registry",
     "audit": "mgc audit",
     "tag": "mgc tag",
+    "preview": "mgc preview (modulos alfa do tenant)",
     "regression": "regressoes de bugs conhecidos (KF ID / PR)",
 }
 

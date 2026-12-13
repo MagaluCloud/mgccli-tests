@@ -84,3 +84,9 @@ def test_clients_list(mgc):
     clients = ok_json(mgc.run("auth", "clients", "list"), list)
     for c in clients:
         has_keys(c, "client_id", "name")
+
+
+def test_api_key_list(mgc):
+    """Leitura pura (sem criar chave): a listagem responde e cada item tem a forma esperada."""
+    for k in items(mgc.run("auth", "api-key", "list")):
+        has_keys(k, "id", "name", "start_validity")

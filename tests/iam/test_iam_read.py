@@ -21,6 +21,7 @@ def test_members_list_filter_by_email(mgc):
     assert any(m["uuid"] == first["uuid"] for m in found)
 
 
+@pytest.mark.manual  # grants: decisao de deixar manual (depende de outra pessoa)
 def test_members_grants_list(mgc):
     first = items(mgc.run("iam", "members", "list"))[0]
     ok(mgc.run("iam", "members", "grants", "list", first["uuid"]))
@@ -71,6 +72,7 @@ def test_access_control_list(mgc):
     has_keys(data, "tenant_id", "enabled", "enforce_mfa")
 
 
+@pytest.mark.manual  # domains: decisao de deixar manual (dominio proprio e DNS)
 def test_domains_list(mgc):
     data = ok(mgc.run("iam", "domains", "list"))
     assert isinstance(data, (dict, list)), data

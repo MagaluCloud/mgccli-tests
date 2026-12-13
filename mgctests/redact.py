@@ -26,7 +26,7 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
         ),
         r"\1<redacted>",
     ),
-    (re.compile(r"(--(?:api-key|password|client-secret)[= ])\S+"), r"\1<redacted>"),
+    (re.compile(r"(--(?:api-key|password|client-secret|access-key|access-secret)[= ])\S+"), r"\1<redacted>"),
 ]
 
 

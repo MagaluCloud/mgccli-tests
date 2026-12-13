@@ -6,7 +6,10 @@
     "test_tenant_current_is_in_list",
     "test_tenant_set_same_tenant",
     "test_tenant_set_switch_and_restore",
-    "test_clients_list"
+    "test_clients_list",
+    "test_api_key_list",
+    "test_api_key_set_changes_current",
+    "test_client_update_fixed_app"
   ],
   "rota ausente no fake (404/405)": [
     "test_events_list",
@@ -34,6 +37,11 @@
   ],
   "regra de negocio que o fake nao simula de proposito": [
     "test_ssh_key_invalid_name_rejected",
-    "test_instance_lifecycle"
+    "test_instance_lifecycle",
+    "test_single_instance_lifecycle"
+  ],
+  "object storage (S3) nao e servido pelo fake, e a chave de object storage vem do IdP": [
+    "test_buckets_list",
+    "test_bucket_lifecycle"
   ]
 }
