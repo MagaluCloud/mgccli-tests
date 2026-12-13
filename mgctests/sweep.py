@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import settings
 from .cli import Mgc
 from .naming import PREFIX, is_test_name
 from .resources import KINDS, Resource, _items, delete_with_retry
@@ -34,12 +33,26 @@ def _children_of_vpc(mgc: Mgc, vpc: Resource) -> list[Resource]:
     return found
 
 
+def _use_first_os_key(mgc: Mgc) -> bool:
+    keys = _items(mgc.run("object-storage", "api-key", "list").json, "results")
+    keys = [k for k in keys if isinstance(k, dict) and k.get("uuid") and not k.get("revoked_at")]
+    return bool(keys) and mgc.run("object-storage", "api-key", "set", keys[0]["uuid"]).ok
+
+
 def find(mgc: Mgc, regions: list[str]) -> tuple[list[Resource], list[str]]:
     found: list[Resource] = []
     problems: list[str] = []
+    os_key_ok: bool | None = None
     for kind in KINDS.values():
         if not kind.list_argv:
             continue
+        if kind.key == "bucket":
+            # buckets so listam com uma API key de object storage ativa (no config isolado)
+            if os_key_ok is None:
+                os_key_ok = _use_first_os_key(mgc)
+            if not os_key_ok:
+                problems.append(f"{kind.label}: a conta nao tem API key de object storage; buckets nao listados")
+                continue
         for region in regions if kind.regional else [None]:
             items, r = kind.list_items(mgc, region)
             if r is not None and not r.ok:
@@ -65,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     add_common_args(ap)
     ap.add_argument("--yes", action="store_true", help="apaga de verdade (sem isso, so lista)")
     args = ap.parse_args(argv)
-    regions = args.region or [settings.load()["region"]]
+    regions = args.region or []
 
     with runner(args) as mgc:
         target = "servidor fake" if getattr(mgc, "fake", None) else "MGC real"

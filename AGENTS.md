@@ -6,7 +6,7 @@ Regras para agentes automatizados (e pessoas) que mexem nesta suíte. Leia o REA
 
 - **Rodar contra a MGC real sem pedido explícito.** O alvo padrão é o servidor
   fake local (`--target=fake`); `--target=mgc-real` (ou `TARGET=mgc-real`,
-  `make real-*`) só quando o dono da conta pedir. Lifecycle na MGC real e
+  `make real- REGION=br-se1*`) só quando o dono da conta pedir. Lifecycle na MGC real e
   `sweep --yes` precisam de ok explícito, toda vez.
 - **Rodar `mgc auth login`.** O login é do dono da conta.
 - **Ler, copiar ou escrever o `~/.config/mgc/**/auth.yaml` fora do `TokenStore`.**
@@ -29,11 +29,17 @@ Regras para agentes automatizados (e pessoas) que mexem nesta suíte. Leia o REA
 
 - Rodar com `uv run --frozen pytest ...` e opções na forma `--opcao=valor`
   (com espaço, o pytest toma o valor por pasta de testes).
+- Região: sempre `--mgc-region=<região>` (no `make`, `REGION=`); não há padrão
+  no código nem no config. Nada de região fixa em teste: use `mgc.region`, e
+  para "outra região" a fixture `other_region` (vem de
+  `mgctests/regions.py`, que lê as regiões da própria CLI). Zona é
+  `f"{mgc.region}-<sufixo do config>"`.
 - Novo teste vai em `tests/<produto>/`; o marcador de produto vem da pasta.
   Marque `smoke`, `auth`, `iam`, `lifecycle`, `slow`, `manual`,
   `requires_login` ou `local` quando couber.
 - Use as fixtures: `mgc` (config isolado com token), `mgc_fresh` (sem
-  auth.yaml), `resources` (registro de limpeza), `names`, `cfg`.
+  auth.yaml), `resources` (registro de limpeza), `names`, `cfg`,
+  `other_region`.
 - Ciclo de recurso: criar, ler, atualizar (se a CLI tiver), ler, apagar, ler
   (404). Registre com `resources.add_from(kind, result, name=...)` **antes** de
   qualquer assert e `resources.mark_deleted(...)` depois do 404. Tipo novo →
@@ -76,8 +82,9 @@ Regras para agentes automatizados (e pessoas) que mexem nesta suíte. Leia o REA
 | `mgctests/fakeproxy.py` | servidor fake + proxy + travas do alvo fake |
 | `mgctests/auth.py` | `TokenStore` (semente, writeback seguro) |
 | `mgctests/resources.py` | catálogo `KINDS`, ledger, teardown, relatório de sobras |
-| `mgctests/sweep.py`, `cleanup.py`, `standalone.py` | `make sweep` / `make cleanup` |
+| `mgctests/sweep.py`, `cleanup.py`, `standalone.py` | `make sweep REGION=br-se1` / `make cleanup REGION=br-se1` |
 | `mgctests/wait.py` | polling de estado |
-| `config/resources.json` | tipos mais baratos fixados, timeouts |
+| `config/resources.json` | tipos mais baratos fixados, timeouts (sem região) |
+| `mgctests/regions.py` | regiões válidas da CLI, validação de `--mgc-region`, outra região |
 | `config/fake_gaps.json` | testes que viram xfail no alvo fake, com o motivo |
 | `action.yml` | action usada pelo monorepo da CLI: não quebre o contrato (env `MGC_API_KEY`/`MGC_PATH`, artefato `pytest-results`) |

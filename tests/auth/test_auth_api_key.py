@@ -1,7 +1,7 @@
 """API keys (mgc auth api-key): os 7 testes antigos de api-key (create x3, list x3, get)
 viraram 3 ciclos completos e independentes. Antes as chaves nunca eram revogadas."""
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -28,7 +28,9 @@ def test_api_key_lifecycle(mgc, resources, names, variant):
     if opts["description"]:
         args.append("--description=mgccli-tests: chave efemera")
     if opts["expiration"]:
-        args.append(f"--expiration={(date.today() + timedelta(days=1)).isoformat()}")
+        # data em UTC e com folga: a API le a data como meia-noite UTC, e "amanha" pelo
+        # relogio local ja pode ser hoje (ou passado) em UTC; chave vencida some do `list`
+        args.append(f"--expiration={(datetime.now(timezone.utc).date() + timedelta(days=2)).isoformat()}")
 
     # criar (registra antes de qualquer assert)
     created = mgc.run(*args)

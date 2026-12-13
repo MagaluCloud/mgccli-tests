@@ -17,8 +17,9 @@ def test_tag_list(mgc):
 
 @pytest.mark.smoke
 def test_resource_types_list(mgc):
-    types = items(tag(mgc, "resource-types", "list"), "results")
-    assert any(t.get("name") == "net.security-group" for t in types), "net.security-group nao e taggeavel"
+    types = items(tag(mgc, "resource-types", "list", "--control.limit=100"), "results")
+    found = sorted(t.get("name") for t in types)
+    assert "net.security-group" in found, f"net.security-group nao e taggeavel; tipos: {found}"
 
 
 @pytest.mark.smoke

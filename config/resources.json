@@ -2,8 +2,7 @@
   "_sobre": "Tipos mais baratos por especificacao (menor vCPU, depois RAM, depois disco), levantados so com comandos de listagem. A CLI nao expoe preco: a ordem e por especificacao. Revise quando um teste 'test_pinned_*' falhar.",
   "levantado_em": "2026-12-12",
   "levantado_com": "mgc v0.69.0 (linux/amd64), regiao br-se1",
-  "region": "br-se1",
-  "availability_zone": "br-se1-a",
+  "_regiao": "Nao ha regiao aqui: quem roda escolhe com --mgc-region (make: REGION=). Os tipos acima foram levantados na br-se1; em outra regiao os testes test_pinned_* conferem se ainda existem.",
   "name_prefix": "mgccli-test",
   "virtual_machine": {
     "machine_type": "BV1-1-10",
@@ -11,8 +10,7 @@
     "image": "cloud-ubuntu-24.04 LTS",
     "associate_public_ip": false,
     "retype_machine_type": "BV1-2-10",
-    "retype_note": "proximo tipo mais barato depois do BV1-1-10 (1 vCPU, 2 GB, 10 GB); so durante o teste",
-    "copy_destination_region": "br-ne1"
+    "retype_note": "proximo tipo mais barato depois do BV1-1-10 (1 vCPU, 2 GB, 10 GB); so durante o teste"
   },
   "block_storage": {
     "volume_type": "cloud_nvme1k",

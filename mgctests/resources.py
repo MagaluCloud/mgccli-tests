@@ -118,7 +118,7 @@ KINDS: dict[str, Kind] = {
             "dbaas_cluster", "Cluster DBaaS",
             get=_a("dbaas", "clusters", "get", "{id}"),
             delete=_a("dbaas", "clusters", "delete", "{id}"),
-            list_argv=["dbaas", "clusters", "list", "--control.limit=50"],
+            list_argv=["dbaas", "clusters", "list", "--control.limit=25"],  # a CLI aceita 1-25
             list_keys=("results",),
             console="console.magalu.cloud > Banco de Dados > Clusters",
             sweep_order=92, gone_timeout=1800,
@@ -128,7 +128,7 @@ KINDS: dict[str, Kind] = {
             regional=True,
             get=_a("dbaas", "parameter-groups", "get", "{id}"),
             delete=_a("dbaas", "parameter-groups", "delete", "{id}"),
-            list_argv=["dbaas", "parameter-groups", "list", "--control.limit=50"],
+            list_argv=["dbaas", "parameter-groups", "list", "--type=USER", "--control.limit=25"],  # 1-25
             list_keys=("results",),
             console="console.magalu.cloud > Banco de Dados > Parameter groups",
             sweep_order=60,

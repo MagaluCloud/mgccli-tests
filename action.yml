@@ -3,6 +3,9 @@ description: 'Executa testes para mgccli usando Astral UV e Pytest'
 author: 'MagaluCloud'
 
 inputs:
+  region:
+    description: 'Regiao onde a suite roda (obrigatoria, sem padrao): br-se1, br-ne1...'
+    required: true
   python-version:
     description: 'Versão do Python a ser utilizada'
     required: false
@@ -92,7 +95,7 @@ runs:
         if [ "${{ inputs.lifecycle }}" = "true" ]; then LIFECYCLE="--lifecycle"; fi
         # CI da action roda contra a MGC real: alvo explicito.
         uv run --frozen pytest --target=mgc-real --mgc-auth=api-key --mgc-bin="$MGC_PATH" \
-          -m "${{ inputs.markers }}" $LIFECYCLE ${{ inputs.pytest-args }} \
+          --mgc-region="${{ inputs.region }}" -m "${{ inputs.markers }}" $LIFECYCLE ${{ inputs.pytest-args }} \
           --tb=short -v --html=report.html --self-contained-html 2>&1 | tee pytest_output.txt
         echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
 

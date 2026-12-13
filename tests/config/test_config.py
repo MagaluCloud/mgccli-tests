@@ -31,12 +31,16 @@ def test_get_schema_unknown_key_is_empty(mgc):
     [
         ("workers", "7", 7),
         ("chunkSize", "16", 16),
-        ("region", "br-ne1", "br-ne1"),
+        ("region", "<outra>", "<outra>"),
         ("defaultOutput", "table", "table"),
     ],
 )
 @pytest.mark.parametrize("form", ["positional", "flags"])
-def test_set_then_get(mgc, key, value, expected, form):
+def test_set_then_get(mgc, mgc_session, key, value, expected, form):
+    if value == "<outra>":  # regiao diferente da escolhida em --mgc-region
+        if not mgc_session.other_region:
+            pytest.skip("a CLI so conhece uma regiao")
+        value = expected = mgc_session.other_region
     args = [key, value] if form == "positional" else [f"--key={key}", f"--value={value}"]
     ok(mgc.run("config", "set", *args, auth=False))
     assert ok(mgc.run("config", "get", key, auth=False)) == expected

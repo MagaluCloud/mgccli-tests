@@ -27,21 +27,28 @@ fake da API configurado em `MGCTESTS_FAKE_CMD` (veja abaixo).
 
 ## Uso rápido
 
+A região é **obrigatória e sem padrão**: quem roda escolhe com `REGION=` no
+`make` (vira `--mgc-region=`). Vale qualquer região que a CLI aceite
+(`mgc config get-schema region`: hoje `br-se1` e `br-ne1`); outra coisa aborta
+antes do primeiro teste. Testes que precisam de "outra região" (cópia de
+snapshot de VM, troca de endpoint) usam a primeira região da CLI diferente da
+escolhida.
+
 ```bash
-make test                                           # tudo (menos manual), contra o fake
-make test MGC_BIN="/usr/bin/mgc /opt/mgc-outra/mgc" # vários binários
-make smoke                                        # só smoke
-make test-network                                 # um produto (test-<pasta>)
-make lifecycle                                    # cria/apaga recursos (no fake: livre)
-make read TARGET=mgc-real                         # só leitura na MGC real
+make test REGION=br-se1                                           # tudo (menos manual), contra o fake
+make test REGION=br-se1 MGC_BIN="/usr/bin/mgc /opt/mgc-outra/mgc" # vários binários
+make smoke REGION=br-se1                                        # só smoke
+make test-network REGION=br-se1                                 # um produto (test-<pasta>)
+make lifecycle REGION=br-se1                                    # cria/apaga recursos (no fake: livre)
+make read REGION=br-se1 TARGET=mgc-real                         # só leitura na MGC real
 ```
 
 Direto pelo pytest (use `--opção=valor`: com espaço o pytest toma o caminho do
 binário como diretório de testes):
 
 ```bash
-uv run pytest --mgc-bin=/usr/bin/mgc,/opt/mgc-outra/mgc -m "smoke or auth"
-uv run pytest --target=mgc-real --mgc-bin=/usr/bin/mgc -m smoke
+uv run pytest --mgc-region=br-se1 --mgc-bin=/usr/bin/mgc,/opt/mgc-outra/mgc -m "smoke or auth"
+uv run pytest --target=mgc-real --mgc-region=br-ne1 --mgc-bin=/usr/bin/mgc -m smoke
 ```
 
 ## Alvo: servidor fake (padrão) × MGC real
@@ -105,7 +112,7 @@ uv run python -m mgctests.fakeproxy --logs /tmp/fake-logs -- <comando>
 | `--target` | `fake` (`MGCTESTS_TARGET`) | `fake` ou `mgc-real` |
 | `--mgc-auth` | `login` (`MGCTESTS_AUTH`) | `login` ou `api-key` |
 | `--mgc-api-key` | `$MGC_API_KEY` | só no modo `api-key`; no fake vira uma chave falsa |
-| `--mgc-region` | `config/resources.json` | |
+| `--mgc-region` | **nenhum (obrigatória)** | `br-se1`, `br-ne1`...: validada contra `mgc config get-schema region`; no `make`, `REGION=` |
 | `--mgc-workspace` | o atual do usuário | de onde vem o token |
 | `--lifecycle` / `--lifecycle-all-bins` | desligado | |
 | `--no-token-writeback` | | não devolve o token renovado ao auth.yaml |
@@ -133,10 +140,10 @@ Cada execução grava em `reports/<run-id>/` (e `reports/latest`):
 Limpeza:
 
 ```bash
-make cleanup                        # apaga o que sobrou do reports/latest (pelo ledger)
-make cleanup RUN=reports/<run-id>
-make sweep                          # LISTA tudo com o prefixo mgccli-test- (não apaga)
-make sweep SWEEP_ARGS=--yes         # apaga
+make cleanup REGION=br-se1                        # apaga o que sobrou do reports/latest (pelo ledger)
+make cleanup REGION=br-se1 RUN=reports/<run-id>
+make sweep REGION="br-se1 br-ne1"                # LISTA tudo com o prefixo mgccli-test- nas regiões dadas (não apaga)
+make sweep REGION=br-se1 SWEEP_ARGS=--yes         # apaga
 ```
 
 `cleanup` e `sweep` também usam o fake por padrão; na MGC real passe
@@ -162,15 +169,16 @@ No alvo fake nada disso acontece: o token é falso e o arquivo do usuário não 
 Depois de um `mgc auth login` feito pelo dono da conta (a suíte nunca faz login):
 
 ```bash
-make real-read MGC_BIN="/usr/bin/mgc /opt/mgc-outra/mgc"   # só leitura
-make real-lifecycle MGC_BIN="/usr/bin/mgc"                 # cria e apaga recursos
-make cleanup TARGET=mgc-real
+make real-read REGION=br-se1 MGC_BIN="/usr/bin/mgc /opt/mgc-outra/mgc"   # só leitura
+make real-lifecycle REGION=br-se1 MGC_BIN="/usr/bin/mgc"                 # cria e apaga recursos
+make cleanup REGION=br-se1 TARGET=mgc-real
 ```
 
 ## GitHub Action (`action.yml`)
 
 Usada pelo monorepo `magalu` (`uses: MagaluCloud/mgccli-tests@main`). Contrato
-mantido: `MGC_API_KEY` e `MGC_PATH` obrigatórias; artefato `pytest-results` com
+mantido: `MGC_API_KEY` e `MGC_PATH` obrigatórias, mais o input `region`
+(obrigatório, sem padrão); artefato `pytest-results` com
 `pytest_output.txt` e `report.html`. Roda com `--target=mgc-real
 --mgc-auth=api-key`. Novos inputs: `markers` (padrão `not manual and not slow`) e
 `lifecycle` (padrão `'true'`, como antes). `MGC_OBJ_KEY_ID/SECRET` deixaram de ser
@@ -180,7 +188,7 @@ mais: use `-m virtual_machine` ou `tests/virtual_machine`.
 ## Estrutura
 
 ```
-config/resources.json   tipos fixados, regiões, timeouts
+config/resources.json   tipos fixados, timeouts (sem região: vem de --mgc-region)
 config/fake_gaps.json   lacunas conhecidas do servidor fake (xfail só no fake)
 mgctests/               harness: plugin pytest, runner da CLI, auth, ledger,
                         fakeproxy, sweep, cleanup

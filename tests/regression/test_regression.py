@@ -52,8 +52,11 @@ def test_debug_flag_logs_requests(mgc):
     assert re.search(r"https://api\.magalu\.cloud/", r.stderr), r.why()
 
 
-@pytest.mark.parametrize("region", ["br-ne1", "br-se1"])
-def test_region_flag_changes_endpoint(mgc, region):
+@pytest.mark.parametrize("which", ["escolhida", "outra"])
+def test_region_flag_changes_endpoint(mgc, mgc_session, which):
+    region = mgc.region if which == "escolhida" else mgc_session.other_region
+    if not region:
+        pytest.skip("a CLI so conhece uma regiao")
     r = mgc.run("virtual-machine", "instances", "list", "--debug", region=region)
     assert r.ok, r.why()
     assert f"api.magalu.cloud/{region}/" in r.stderr, r.why()

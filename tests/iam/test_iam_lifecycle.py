@@ -15,9 +15,20 @@ def _group_id(row):
     return row.get("uuid") or row.get("id")
 
 
+@pytest.mark.manual
 def test_group_lifecycle(mgc, resources, names):
+    """MANUAL na MGC real: a API de grupos so aceita escrita com o login de pessoa fisica
+    da propria organizacao. Com o login de uma conta de organizacao (token com
+    tenant_title=organization) o `iam groups create` responde 403 "The user is not
+    accessing using their personal login", enquanto a leitura de grupos e o ciclo de
+    service account funcionam com o mesmo token. Rode com o login pessoal do dono da
+    organizacao: uv run --frozen pytest -m manual --lifecycle --target=mgc-real
+    --mgc-region=<regiao> -k test_group_lifecycle"""
     name = names.name("grp")
     created = mgc.run("iam", "groups", "create", f"--name={name}", f"--identifier={name}", "--description=mgccli-tests")
+    if not created.ok and "personal login" in created.stderr:
+        pytest.skip("a API de grupos so aceita o login pessoal da propria organizacao (403 'not accessing "
+                    "using their personal login'); rode com o login do dono da organizacao")
     group = resources.add_from("iam_group", created, name=name)
 
     row = _find(items(mgc.run("iam", "groups", "list"), "items"), "name", name)
@@ -34,11 +45,28 @@ def test_group_lifecycle(mgc, resources, names):
     resources.mark_deleted(group)
 
 
+def _permission_names(data) -> list[str]:
+    """`iam permissions list` devolve PRODUTOS com as permissoes dentro; o nome do
+    produto (ex.: "aihub") nao e permissao. Junta os nomes das permissoes aninhadas."""
+    rows = data if isinstance(data, list) else ((data or {}).get("results") or (data or {}).get("items") or [])
+    names: list[str] = []
+    for product in rows:
+        if not isinstance(product, dict):
+            continue
+        for key in ("permissions", "items", "actions"):
+            for p in product.get(key) or []:
+                name = p.get("name") if isinstance(p, dict) else p
+                if isinstance(name, str) and name and name not in names:
+                    names.append(name)
+    return names
+
+
 def test_role_lifecycle(mgc, resources, names):
-    perms = [p for p in ok(mgc.run("iam", "permissions", "list")) if isinstance(p, dict) and p.get("name")]
-    if len(perms) < 2:
-        pytest.skip("`iam permissions list` nao devolveu permissoes suficientes")
-    first, second = perms[0]["name"], perms[1]["name"]
+    data = ok(mgc.run("iam", "permissions", "list"))
+    perms = _permission_names(data)
+    sample = (data[0] if isinstance(data, list) and data else data)
+    assert len(perms) >= 2, f"nenhuma permissao aninhada em `iam permissions list`; primeiro item: {str(sample)[:300]}"
+    first, second = perms[0], perms[1]
     name = names.name("role")
 
     created = mgc.run("iam", "roles", "create", f"--name={name}", "--description=mgccli-tests", f'--permissions=["{first}"]')

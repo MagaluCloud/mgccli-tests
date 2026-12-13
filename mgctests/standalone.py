@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from . import settings
+from . import regions, settings
 from .auth import TokenStore
 from .cli import Mgc, MgcBinary
 from .fakeproxy import TARGET_FAKE, TARGETS, FakeStack
@@ -22,15 +22,19 @@ def add_common_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--mgc-auth", choices=["login", "api-key"], default=os.environ.get("MGCTESTS_AUTH", "login"))
     ap.add_argument("--mgc-api-key", default=os.environ.get("MGC_API_KEY"))
     ap.add_argument("--region", action="append", default=None,
-                    help="regiao (repetivel); padrao: a de config/resources.json")
+                    help="regiao (repetivel, obrigatoria; sem padrao): br-se1, br-ne1...")
     ap.add_argument("--target", choices=TARGETS, default=os.environ.get("MGCTESTS_TARGET") or TARGET_FAKE,
                     help="fake (padrao, servidor fake local) | mgc-real (so com esta opcao explicita)")
 
 
 @contextmanager
 def runner(args: argparse.Namespace) -> Iterator[Mgc]:
-    cfg = settings.load()
     binary = MgcBinary.discover(args.mgc_bin)
+    try:
+        for r in args.region or [None]:
+            regions.require(r, binary.path, option="--region")
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     binary = MgcBinary(binary.path, binary.version, binary.label, primary=True)
     work = Path(tempfile.mkdtemp(prefix="mgccli-tests-tool-"))
     fake: FakeStack | None = None
@@ -56,7 +60,7 @@ def runner(args: argparse.Namespace) -> Iterator[Mgc]:
         ws = config_home / "mgc" / "default"
         ws.mkdir(parents=True)
         (config_home / "mgc" / "current").write_text("default", encoding="utf-8")
-        region = (args.region or [cfg["region"]])[0]
+        region = args.region[0]
         (ws / "cli.yaml").write_text(f"region: {region}\n", encoding="utf-8")
         tokens.install(ws)
         mgc = Mgc(binary, config_home, auth_mode=args.mgc_auth,

@@ -9,6 +9,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
     inputs:
+      region:
+        description: "Regiao onde a suite roda (obrigatoria, sem padrao): br-se1, br-ne1..."
+        required: true
       markers:
         description: "Expressao -m (padrao: smoke, so leitura)"
         default: "smoke and not lifecycle"
@@ -48,8 +51,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           uv run --frozen pytest --collect-only -q --mgc-bin="$(command -v mgc)"
+          # testes `local` nao falam com API; a regiao so precisa ser uma que a CLI aceite
+          REGION=$(mgc config get-schema region -o json --raw | jq -r '.enum[0]')
           uv run --frozen pytest --target=mgc-real --mgc-auth=api-key --mgc-api-key=unused-local-only \
-            --mgc-bin="$(command -v mgc)" -m "local and not lifecycle"
+            --mgc-bin="$(command -v mgc)" --mgc-region="$REGION" -m "local and not lifecycle"
 
       - name: Run against real MGC (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
@@ -57,7 +62,7 @@ jobs:
           test -n "$MGC_API_KEY" || { echo "MGC_API_KEY nao definida"; exit 1; }
           LC=""; [ "${{ inputs.lifecycle }}" = "true" ] && LC="--lifecycle"
           uv run --frozen pytest --target=mgc-real --mgc-auth=api-key --mgc-bin="$(command -v mgc)" \
-            -m "${{ inputs.markers }}" $LC --html=report.html --self-contained-html
+            --mgc-region="${{ inputs.region }}" -m "${{ inputs.markers }}" $LC --html=report.html --self-contained-html
 
       - name: Upload Test Report
         if: always()

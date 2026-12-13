@@ -5,7 +5,7 @@ Opcoes (todas tambem documentadas no README):
                         Padrao: $MGC_PATH ou `mgc` do PATH.
   --mgc-auth MODE       login (padrao, token do `mgc auth login` local) | api-key
   --mgc-api-key KEY     chave para o modo api-key (padrao: $MGC_API_KEY)
-  --mgc-region REGION   padrao: config/resources.json
+  --mgc-region REGION   OBRIGATORIA (sem padrao): br-se1, br-ne1... (as que a CLI aceita)
   --mgc-workspace NAME  workspace do config do usuario de onde vem o token
   --lifecycle           liga os testes que criam recursos reais
   --lifecycle-all-bins  roda lifecycle em todos os binarios (padrao: so no principal)
@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from . import settings
+from . import regions, settings
 from . import wait as wait_mod
 from .fakeproxy import TARGET_FAKE, TARGET_REAL, TARGETS, FakeStack, NotLocalError
 from .auth import TokenStore, user_config_root
@@ -93,6 +93,7 @@ class MgcSession:
     ledger: Ledger
     namer: Namer
     iam_domain: str | None
+    other_region: str | None = None  # outra regiao da CLI (copia de snapshot etc.)
     fake: FakeStack | None = None
     fake_was_used: bool = False
     target: str = TARGET_FAKE
@@ -136,7 +137,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     g.addoption("--mgc-bin", action="append", default=[], help="binario mgc (repetivel ou separado por virgula; o primeiro e o principal)")
     g.addoption("--mgc-auth", choices=("login", "api-key"), default=os.environ.get("MGCTESTS_AUTH", "login"))
     g.addoption("--mgc-api-key", default=None, help="API key para --mgc-auth=api-key (padrao: $MGC_API_KEY)")
-    g.addoption("--mgc-region", default=None)
+    g.addoption("--mgc-region", default=None,
+                help="regiao onde a suite roda (obrigatoria, sem padrao): br-se1, br-ne1... "
+                     "(valida contra `mgc config get-schema region`)")
     g.addoption("--mgc-workspace", default=None)
     g.addoption("--mgc-timeout", type=int, default=None, help="tempo limite por comando (s)")
     g.addoption("--lifecycle", action="store_true", help="liga testes que criam recursos reais")
@@ -215,6 +218,14 @@ def pytest_configure(config: pytest.Config) -> None:
     if auth_mode == "login":
         api_key = None  # nunca mistura os dois modos
 
+    # regiao: escolhida por quem roda, sem padrao no codigo nem no config
+    region = config.getoption("mgc_region") or ""
+    if not collect_only:
+        try:
+            region = regions.require(region, binaries[0].path)
+        except ValueError as exc:
+            raise pytest.UsageError(str(exc)) from exc
+
     fake: FakeStack | None = None
     extra_env: dict[str, str] = {}
     if is_fake and not collect_only:
@@ -257,12 +268,12 @@ def pytest_configure(config: pytest.Config) -> None:
         except RuntimeError as exc:
             raise pytest.UsageError(str(exc)) from exc
 
-    cfg = settings.load()
     sess = MgcSession(
         binaries=binaries,
         auth_mode=auth_mode,
         api_key=api_key,
-        region=config.getoption("mgc_region") or cfg["region"],
+        region=region,
+        other_region=regions.other(region, binaries[0].path) if region else None,
         run_id=run_id,
         run_dir=run_dir,
         lifecycle=bool(config.getoption("lifecycle")),
@@ -389,6 +400,14 @@ def mgc_session(pytestconfig: pytest.Config) -> MgcSession:
 @pytest.fixture(scope="session")
 def cfg() -> dict:
     return settings.load()
+
+
+@pytest.fixture(scope="session")
+def other_region(mgc_session: MgcSession) -> str:
+    """Uma regiao diferente da escolhida em --mgc-region (a primeira que a CLI aceita)."""
+    if not mgc_session.other_region:
+        pytest.skip(f"a CLI so conhece a regiao {mgc_session.region}: sem outra regiao para o teste")
+    return mgc_session.other_region
 
 
 @pytest.fixture(scope="session")

@@ -60,7 +60,7 @@ def _state(want_state, want_status="completed"):
 
 @pytest.mark.lifecycle
 @pytest.mark.slow
-def test_instance_lifecycle(mgc, resources, names):
+def test_instance_lifecycle(mgc, resources, names, other_region):
     """VM (mais barata) com tudo que depende dela: rename, init-logs, stop/start/reboot/suspend, retype,
     interface de rede extra, volume de Block Storage (attach/detach) e snapshot (create, get, list,
     rename, copy para a outra regiao, restore em VM nova, delete). Apaga tudo no fim."""
@@ -137,8 +137,8 @@ def test_instance_lifecycle(mgc, resources, names):
     wait_gone(lambda: vm(mgc, "instances", "get", restored.id), timeout=T, what="VM restaurada apagada")
     resources.mark_deleted(restored)
 
-    # copia do snapshot para a outra regiao, depois apaga copia e original
-    other = C["copy_destination_region"]
+    # copia do snapshot para outra regiao (a primeira que a CLI aceita alem da escolhida)
+    other = other_region
     ok(vm(mgc, "snapshots", "copy", snap.id, f"--destination-region={other}"))
     copies = wait_for(lambda: mgc.run("virtual-machine", "snapshots", "list", region=other),
                       until=lambda r: r.ok and any(x.get("name") == sren for x in items(r, "snapshots")),
