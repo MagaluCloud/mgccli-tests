@@ -1,0 +1,53 @@
+{
+  "_sobre": "Tipos mais baratos por especificacao (menor vCPU, depois RAM, depois disco), levantados so com comandos de listagem. A CLI nao expoe preco: a ordem e por especificacao. Revise quando um teste 'test_pinned_*' falhar.",
+  "levantado_em": "2026-12-12",
+  "levantado_com": "mgc v0.69.0 (linux/amd64), regiao br-se1",
+  "region": "br-se1",
+  "availability_zone": "br-se1-a",
+  "name_prefix": "mgccli-test",
+  "virtual_machine": {
+    "machine_type": "BV1-1-10",
+    "machine_type_spec": "1 vCPU, 1 GB RAM, 10 GB disco",
+    "image": "cloud-ubuntu-24.04 LTS",
+    "associate_public_ip": false
+  },
+  "block_storage": {
+    "volume_type": "cloud_nvme1k",
+    "volume_type_spec": "NVMe 1.000 IOPS (o menor dos 5 tipos ativos)",
+    "size_gb": 10,
+    "snapshot_type": "instant"
+  },
+  "dbaas": {
+    "engine": "postgresql",
+    "engine_version": "16",
+    "instance_type": "cloud-dbas-pgs-bv-i1-c1-r4-d10",
+    "instance_type_label": "BV1-4-10",
+    "instance_type_spec": "BV1-4-10: 1 vCPU, 4 GB RAM, instancia unica (SINGLE_INSTANCE)",
+    "volume_size_gb": 10,
+    "volume_type": "CLOUD_NVME15K",
+    "volume_note": "10 GB e o minimo aceito; CLOUD_NVME15K e o menor tipo de volume do DBaaS (30K/40K/50K sao preview)"
+  },
+  "kubernetes": {
+    "version": "v1.34.2",
+    "version_note": "nao-deprecada; v1.35.2 tambem disponivel em 2026-12-12",
+    "nodepool_flavor": "cloud-k8s.gp1.small",
+    "nodepool_flavor_spec": "2 vCPU, 4 GB RAM, 20 GB disco (menor flavor de nodepool com 2 vCPU)",
+    "nodepool_flavor_note": "A listagem de versoes informa requisito minimo de 40 GB de disco; se o create recusar o gp1.small, o proximo candidato e cloud-k8s.gp1.medium (4 vCPU, 8 GB, 50 GB).",
+    "replicas": 1
+  },
+  "load_balancer": {
+    "visibility": "internal",
+    "vpc": "default"
+  },
+  "timeouts_s": {
+    "command": 180,
+    "network": 600,
+    "block_storage": 900,
+    "virtual_machine": 1200,
+    "dbaas": 2700,
+    "kubernetes": 3000,
+    "load_balancer": 1500,
+    "container_registry": 300,
+    "default": 600
+  }
+}

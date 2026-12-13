@@ -1,0 +1,39 @@
+{
+  "_doc": "Testes que falham contra o servidor fake local por lacuna DO FAKE, nao da CLI nem da suite. Com --target=fake viram xfail (nao estrito). Ao fechar uma lacuna no fake, remova a linha: o teste passa a contar normalmente.",
+  "auth.magalu.cloud (IdP) nao e servido pelo fake; o proxy bloqueia o host": [
+    "test_access_token_validate",
+    "test_tenant_list",
+    "test_tenant_current_is_in_list",
+    "test_tenant_set_same_tenant",
+    "test_tenant_set_switch_and_restore",
+    "test_clients_list"
+  ],
+  "rota ausente no fake (404/405)": [
+    "test_events_list",
+    "test_availability_zones_list",
+    "test_members_list",
+    "test_members_list_filter_by_email",
+    "test_members_grants_list",
+    "test_roles_list",
+    "test_roles_permissions_and_members",
+    "test_permissions_list",
+    "test_scopes_list",
+    "test_service_accounts_list",
+    "test_service_account_api_keys_list",
+    "test_access_control_list",
+    "test_domains_list",
+    "test_invitations_list",
+    "test_group_lifecycle",
+    "test_role_lifecycle",
+    "test_service_account_lifecycle",
+    "test_vpc_stack_lifecycle"
+  ],
+  "forma de resposta diferente da API real (sem meta na paginacao; api-keys de plataforma)": [
+    "test_subnetpools_pagination",
+    "test_api_key_lifecycle"
+  ],
+  "regra de negocio que o fake nao simula de proposito": [
+    "test_ssh_key_invalid_name_rejected",
+    "test_instance_lifecycle"
+  ]
+}

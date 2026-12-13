@@ -1,7 +1,7 @@
 [project]
 name = "mgccli-tests"
 version = "0.1.0"
-description = "Add your description here"
+description = "Testes funcionais da Magalu Cloud CLI (mgc)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -12,3 +12,13 @@ authors = [
     { name = "Luiz Cavalcanti", email = "<luiz.cavalcanti@luizalabs.com>" },
     { name = "Chrystian R. Campos", email = "<chrystian1.camp@luizalabs.com>" }
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = [
+    "--import-mode=importlib",
+    "--strict-markers",
+    "-ra",
+]
+# marcadores registrados em mgctests/plugin.py (CATEGORY_MARKERS e PRODUCT_MARKERS)

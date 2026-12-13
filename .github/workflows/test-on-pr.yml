@@ -1,33 +1,38 @@
 name: CI Tests with MGC
 
+# PR: so o que nao fala com nenhuma API (coleta + testes `local`).
+# O servidor fake local nao roda aqui; a MGC real so por
+# workflow_dispatch e, por padrao, so leitura.
+
 on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      markers:
+        description: "Expressao -m (padrao: smoke, so leitura)"
+        default: "smoke and not lifecycle"
+      lifecycle:
+        description: "Liga lifecycle na MGC real (cria e apaga recursos)"
+        type: boolean
+        default: false
 
 jobs:
   test:
-    name: Run Pytest via Make
     runs-on: ubuntu-latest
-    
     env:
       MGC_API_KEY: ${{ secrets.MGC_API_KEY }}
-      MGC_PATH: ${{ vars.MGC_PATH }}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
 
-      - name: Set up Python
-        run: uv python install
-
       - name: Install dependencies
-        run: uv sync --all-extras --dev
+        run: uv python install && uv sync --frozen
 
       - name: Install Magalu Cloud CLI (via APT)
         run: |
@@ -37,26 +42,29 @@ jobs:
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/magalu-archive-keyring.gpg] https://packages.magalu.cloud/apt stable main" | sudo tee /etc/apt/sources.list.d/magalu.list
           sudo apt update
           sudo apt install -y mgccli
-
-      - name: Verify MGC_API_KEY and MGC_PATH and CLI
-        run: |
-          if [ -z "$MGC_API_KEY" ]; then
-            echo "Error: MGC_API_KEY is not set in GitHub Secrets."
-            exit 1
-          fi
-          if [ -z "$MGC_PATH" ]; then
-            echo "Error: MGC_PATH is not set in GitHub Variables."
-            exit 1
-          fi
           mgc --version
 
-      - name: Run tests
-        run: make test
+      - name: Collect + local tests (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          uv run --frozen pytest --collect-only -q --mgc-bin="$(command -v mgc)"
+          uv run --frozen pytest --target=mgc-real --mgc-auth=api-key --mgc-api-key=unused-local-only \
+            --mgc-bin="$(command -v mgc)" -m "local and not lifecycle"
+
+      - name: Run against real MGC (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          test -n "$MGC_API_KEY" || { echo "MGC_API_KEY nao definida"; exit 1; }
+          LC=""; [ "${{ inputs.lifecycle }}" = "true" ] && LC="--lifecycle"
+          uv run --frozen pytest --target=mgc-real --mgc-auth=api-key --mgc-bin="$(command -v mgc)" \
+            -m "${{ inputs.markers }}" $LC --html=report.html --self-contained-html
 
       - name: Upload Test Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pytest-html-report
-          path: report.html
+          path: |
+            report.html
+            reports/
           retention-days: 7

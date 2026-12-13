@@ -171,3 +171,7 @@ cython_debug/
 .pypirc
 report.html
 .secrets
+# mgccli-tests
+reports/
+pytest_output.txt
+tmp/
